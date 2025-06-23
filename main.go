@@ -33,6 +33,7 @@ import (
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/endpoints"
+	"golang.org/x/term"
 	"rsc.io/qr"
 )
 
@@ -210,6 +211,8 @@ func main() {
 	case "get":
 		if verbose {
 			printVersion(os.Stderr)
+			fmt.Fprintln(os.Stderr, "isTTY:", isTTY())
+			fmt.Fprintln(os.Stderr, "isWebBrowserAvailable:", isWebBrowserAvailable())
 		}
 		input, err := io.ReadAll(os.Stdin)
 		if err != nil {
@@ -274,7 +277,7 @@ func main() {
 		}
 		gitPath, err := exec.LookPath("git")
 		var rootNamespaceID string
-		var browser string
+		var oauthBrowser string
 		if err == nil {
 			cmd := exec.Command(gitPath, "config", "--get-urlmatch", "credential.oauthClientId", urll)
 			bytes, err := cmd.Output()
@@ -316,7 +319,7 @@ func main() {
 			}
 			bytes, err = exec.Command(gitPath, "config", "--get-urlmatch", "credential.oauthBrowser", urll).Output()
 			if err == nil {
-				browser = strings.TrimSpace(string(bytes))
+				oauthBrowser = strings.TrimSpace(string(bytes))
 			}
 			bytes, err = exec.Command(gitPath, "config", "--get-urlmatch", "credential.oauthRedirectURL", urll).Output()
 			if err == nil {
@@ -367,7 +370,7 @@ func main() {
 			if device {
 				token, err = getDeviceToken(ctx, c, authCodeOptions...)
 			} else {
-				token, err = getToken(ctx, c, host, browser, authCodeOptions...)
+				token, err = getToken(ctx, c, host, oauthBrowser, authCodeOptions...)
 			}
 			if err != nil {
 				log.Fatalln(err)
@@ -638,4 +641,24 @@ func urlResolveReference(base, ref string) (string, error) {
 		return "", err
 	}
 	return base1.ResolveReference(ref1).String(), nil
+}
+
+func isWebBrowserAvailable() bool {
+	return webBrowserAvailable(runtime.GOOS, os.Getenv)
+}
+
+func webBrowserAvailable(goos string, getenv func(string) string) bool {
+	if getenv("SSH_TTY") != "" || getenv("SSH_CONNECTION") != "" || getenv("SSH_CLIENT") != "" {
+		return false
+	}
+	switch goos {
+	case "windows", "darwin":
+		return true
+	default:
+		return getenv("XDG_SESSION_TYPE") != "tty" && (getenv("DISPLAY") != "" || getenv("WAYLAND_DISPLAY") != "")
+	}
+}
+
+func isTTY() bool {
+	return term.IsTerminal(int(os.Stderr.Fd()))
 }
