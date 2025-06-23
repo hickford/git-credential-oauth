@@ -174,6 +174,8 @@ func checkOutput(output map[string]string) error {
 func main() {
 	ctx := context.Background()
 	flag.BoolVar(&verbose, "verbose", false, "log debug information to stderr")
+	var auto bool
+	flag.BoolVar(&auto, "auto", false, "Automatically choose between web browser and device authorization depending on environment")
 	var device bool
 	flag.BoolVar(&device, "device", false, "instead of opening a web browser locally, print a code to enter on another device")
 	var bearer bool
@@ -212,7 +214,7 @@ func main() {
 		if verbose {
 			printVersion(os.Stderr)
 			fmt.Fprintln(os.Stderr, "isTTY:", isTTY())
-			fmt.Fprintln(os.Stderr, "isWebBrowserAvailable:", isWebBrowserAvailable())
+			fmt.Fprintln(os.Stderr, "isWebBrowserAvailable:", isWebBrowserAvailable(""))
 		}
 		input, err := io.ReadAll(os.Stdin)
 		if err != nil {
@@ -366,11 +368,26 @@ func main() {
 		}
 
 		if token == nil {
-			// Generate new token (opens browser, may require user input)
-			if device {
-				token, err = getDeviceToken(ctx, c, authCodeOptions...)
-			} else {
+			// Generate new token (requires user input)
+			tty := isTTY()
+			supportsDeviceFlow := c.Endpoint.DeviceAuthURL != ""
+			var flow authFlow
+			flow, err = selectAuthFlow(auto, device, isWebBrowserAvailable(oauthBrowser), tty, supportsDeviceFlow)
+			if err != nil {
+				log.Fatalln(err)
+			}
+			switch flow {
+			case authFlowBrowser:
 				token, err = getToken(ctx, c, host, oauthBrowser, authCodeOptions...)
+			case authFlowDevice:
+				token, err = getDeviceToken(ctx, c, authCodeOptions...)
+			default:
+				if tty && !supportsDeviceFlow {
+					fmt.Fprintln(os.Stderr, "git-credential-oauth: No web browser available and host does not support device authorization.")
+				} else {
+					fmt.Fprintln(os.Stderr, "git-credential-oauth: No web browser or terminal available. Try without -auto or with -device.")
+				}
+				return
 			}
 			if err != nil {
 				log.Fatalln(err)
@@ -432,8 +449,13 @@ func main() {
 				storage = "cache --timeout 21600"
 			}
 			helper := "oauth"
+			if auto && device {
+				log.Fatalln("conflicting options: -auto and -device")
+			}
 			if device {
 				helper += " -device"
+			} else if auto {
+				helper += " -auto"
 			}
 			commands = []*exec.Cmd{exec.Command(gitPath, "config", "--global", "--unset-all", "credential.helper"),
 				exec.Command(gitPath, "config", "--global", "--add", "credential.helper", storage),
@@ -526,26 +548,20 @@ func getToken(ctx context.Context, c oauth2.Config, host string, browser string,
 	options := append([]oauth2.AuthCodeOption{oauth2.S256ChallengeOption(verifier)}, authCodeOptions...)
 	authCodeURL := c.AuthCodeURL(state, options...)
 	fmt.Fprintf(os.Stderr, "Please complete authentication in your browser...\n%s\n", authCodeURL)
-	var open string
 	var p []string
-	if browser != "" {
-		open = browser
-	} else {
-		switch runtime.GOOS {
-		case "windows":
-			open = "rundll32"
-			p = append(p, "url.dll,FileProtocolHandler")
-		case "darwin":
-			open = "open"
-		default:
-			open = "xdg-open"
-		}
+	open := browserOpener(runtime.GOOS, browser)
+	if browser == "" && runtime.GOOS == "windows" {
+		p = append(p, "url.dll,FileProtocolHandler")
 	}
 	p = append(p, authCodeURL)
 	// TODO: wait for server to start before opening browser
 	if _, err := exec.LookPath(open); err == nil {
 		err = exec.Command(open, p...).Run()
 		if err != nil {
+			fmt.Fprintf(os.Stderr, "Unable to open browser using '%s': %s\n", open, err)
+		}
+	} else {
+		if verbose {
 			fmt.Fprintf(os.Stderr, "Unable to open browser using '%s': %s\n", open, err)
 		}
 	}
@@ -643,8 +659,27 @@ func urlResolveReference(base, ref string) (string, error) {
 	return base1.ResolveReference(ref1).String(), nil
 }
 
-func isWebBrowserAvailable() bool {
-	return webBrowserAvailable(runtime.GOOS, os.Getenv)
+func isWebBrowserAvailable(browser string) bool {
+	if !webBrowserAvailable(runtime.GOOS, os.Getenv) {
+		return false
+	}
+	_, err := exec.LookPath(browserOpener(runtime.GOOS, browser))
+	return err == nil
+}
+
+// browserOpener returns the configured browser command, or the platform's default opener.
+func browserOpener(goos, browser string) string {
+	if browser != "" {
+		return browser
+	}
+	switch goos {
+	case "windows":
+		return "rundll32"
+	case "darwin":
+		return "open"
+	default:
+		return "xdg-open"
+	}
 }
 
 func webBrowserAvailable(goos string, getenv func(string) string) bool {
@@ -661,4 +696,31 @@ func webBrowserAvailable(goos string, getenv func(string) string) bool {
 
 func isTTY() bool {
 	return term.IsTerminal(int(os.Stderr.Fd()))
+}
+
+type authFlow int
+
+const (
+	authFlowNone authFlow = iota
+	authFlowBrowser
+	authFlowDevice
+)
+
+func selectAuthFlow(auto, device, hasWebBrowser, tty, supportsDeviceFlow bool) (authFlow, error) {
+	if auto && device {
+		return authFlowNone, fmt.Errorf("conflicting options: -auto and -device")
+	}
+	if device {
+		return authFlowDevice, nil
+	}
+	if !auto {
+		return authFlowBrowser, nil
+	}
+	if hasWebBrowser {
+		return authFlowBrowser, nil
+	}
+	if tty && supportsDeviceFlow {
+		return authFlowDevice, nil
+	}
+	return authFlowNone, nil
 }
