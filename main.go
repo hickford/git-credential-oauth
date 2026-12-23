@@ -222,6 +222,11 @@ func main() {
 		c, found := configByHost[host]
 		if !found && strings.HasSuffix(host, ".googlesource.com") {
 			c = configByHost["android.googlesource.com"]
+			found = true
+		}
+		if found && pairs["protocol"] != "https" {
+			fmt.Fprintf(os.Stderr, "refusing to authenticate to %s: protocol is not https\n", host)
+			return
 		}
 		if !found && looksLikeGitLab {
 			// TODO: universal GitLab support with constant client id
