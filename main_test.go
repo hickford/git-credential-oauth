@@ -44,3 +44,19 @@ func FuzzParse(f *testing.F) {
 		parse(s)
 	})
 }
+
+func TestCheckOutput(t *testing.T) {
+	if err := checkOutput(map[string]string{"username": "oauth2", "password": "token"}); err != nil {
+		t.Error(err)
+	}
+	for _, v := range []string{"x\nhost=github.com", "x\rhost=github.com", "x\r\nhost=github.com", "x\x00"} {
+		for _, key := range []string{"password", "credential", "oauth_refresh_token"} {
+			if checkOutput(map[string]string{key: v}) == nil {
+				t.Errorf("%s with value %q was accepted", key, v)
+			}
+		}
+	}
+	if checkOutput(map[string]string{"bad\nkey": "val"}) == nil {
+		t.Error("key with newline was accepted")
+	}
+}

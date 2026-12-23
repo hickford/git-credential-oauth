@@ -152,6 +152,18 @@ func parse(input string) map[string]string {
 	return pairs
 }
 
+func checkOutput(output map[string]string) error {
+	for key, v := range output {
+		if strings.ContainsAny(key, "\r\n\x00=") {
+			return fmt.Errorf("refusing to return credential: invalid key")
+		}
+		if strings.ContainsAny(v, "\r\n\x00") {
+			return fmt.Errorf("refusing to return credential: %s contains a line break or NUL", key)
+		}
+	}
+	return nil
+}
+
 func main() {
 	ctx := context.Background()
 	flag.BoolVar(&verbose, "verbose", false, "log debug information to stderr")
@@ -210,6 +222,11 @@ func main() {
 		c, found := configByHost[host]
 		if !found && strings.HasSuffix(host, ".googlesource.com") {
 			c = configByHost["android.googlesource.com"]
+			found = true
+		}
+		if found && pairs["protocol"] != "https" {
+			fmt.Fprintf(os.Stderr, "refusing to authenticate to %s: protocol is not https\n", host)
+			return
 		}
 		if !found && looksLikeGitLab {
 			// TODO: universal GitLab support with constant client id
@@ -344,8 +361,6 @@ func main() {
 		if verbose {
 			fmt.Fprintln(os.Stderr, "token:", token)
 		}
-		// "A capability[] directive must precede any value depending on it and these directives should be the first item announced in the protocol." https://git-scm.com/docs/git-credential
-		fmt.Println("capability[]=authtype")
 		output := make(map[string]string, 5)
 		hostSupportsBearer := host == "bitbucket.org" || host == "codeberg.org" || host == "gitea.com" || looksLikeGitea || strings.HasSuffix(host, ".googlesource.com")
 		authtypeCapable := strings.Contains(pairs["capability[]"], "authtype")
@@ -373,6 +388,11 @@ func main() {
 		if verbose {
 			fmt.Fprintln(os.Stderr, "output:", output)
 		}
+		if err := checkOutput(output); err != nil {
+			log.Fatalln(err)
+		}
+		// "A capability[] directive must precede any value depending on it and these directives should be the first item announced in the protocol." https://git-scm.com/docs/git-credential
+		fmt.Println("capability[]=authtype")
 		for key, v := range output {
 			fmt.Printf("%s=%s\n", key, v)
 		}
