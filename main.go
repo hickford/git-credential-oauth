@@ -18,6 +18,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"html"
 	"io"
 	"log"
 	"net"
@@ -352,7 +353,7 @@ func main() {
 			if device {
 				token, err = getDeviceToken(ctx, c, authCodeOptions...)
 			} else {
-				token, err = getToken(ctx, c, browser, authCodeOptions...)
+				token, err = getToken(ctx, c, host, browser, authCodeOptions...)
 			}
 			if err != nil {
 				log.Fatalln(err)
@@ -454,20 +455,24 @@ const template string = `<!DOCTYPE html>
 	<meta name="color-scheme" content="light dark" />
 </head>
 <body>
-<p>Success. You may close this page and return to Git.</p>
+<p>%s You may close this page and return to Git.</p>
 <p style="font-style: italic">&mdash;<a href="https://github.com/hickford/git-credential-oauth">git-credential-oauth</a> %s</p>
 </body>
 </html>`
 
-func getToken(ctx context.Context, c oauth2.Config, browser string, authCodeOptions ...oauth2.AuthCodeOption) (*oauth2.Token, error) {
+func getToken(ctx context.Context, c oauth2.Config, host string, browser string, authCodeOptions ...oauth2.AuthCodeOption) (*oauth2.Token, error) {
 	state := oauth2.GenerateVerifier()
 	queries := make(chan url.Values)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// TODO: consider whether to show errors in browser or command line
 		queries <- r.URL.Query()
 		w.Header().Add("Content-Type", "text/html")
-		html := fmt.Sprintf(template, getVersion())
-		w.Write([]byte(html))
+		message := "Success."
+		if host != "" {
+			message = fmt.Sprintf("Success. Authenticated to %s.", html.EscapeString(host))
+		}
+		body := fmt.Sprintf(template, message, html.EscapeString(getVersion()))
+		w.Write([]byte(body))
 	})
 	var server *httptest.Server
 	if c.RedirectURL == "" {
