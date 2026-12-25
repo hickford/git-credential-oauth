@@ -4,6 +4,9 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
+
+	"golang.org/x/oauth2"
 )
 
 func TestConfig(t *testing.T) {
@@ -19,6 +22,26 @@ func TestConfig(t *testing.T) {
 		}
 		if c.Endpoint.DeviceAuthURL != "" && !strings.Contains(c.Endpoint.DeviceAuthURL, key) {
 			t.Errorf("bad device auth url for key %s: %s", key, c.Endpoint.DeviceAuthURL)
+		}
+	}
+}
+
+func TestPasswordExpiry(t *testing.T) {
+	now := time.Now()
+	expiry := now.Add(time.Hour)
+	short := now.Add(5 * time.Second)
+	for _, tc := range []struct {
+		name  string
+		token oauth2.Token
+		want  time.Time
+	}{
+		{"refreshable", oauth2.Token{Expiry: expiry, RefreshToken: "refresh"}, expiry.Add(-10 * time.Second)},
+		{"no refresh token", oauth2.Token{Expiry: expiry}, expiry},
+		{"short lifetime", oauth2.Token{Expiry: short, RefreshToken: "refresh"}, short},
+		{"no expiry", oauth2.Token{RefreshToken: "refresh"}, time.Time{}},
+	} {
+		if got := passwordExpiry(&tc.token, now); !got.Equal(tc.want) {
+			t.Errorf("%s: password expiry = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }

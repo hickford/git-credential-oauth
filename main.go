@@ -29,6 +29,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"time"
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/endpoints"
@@ -162,6 +163,17 @@ func checkOutput(output map[string]string) error {
 		}
 	}
 	return nil
+}
+
+func passwordExpiry(token *oauth2.Token, now time.Time) time.Time {
+	// A 401 at expiry makes Git erase the refresh token too. Match the
+	// 10-second margin in golang.org/x/oauth2, but keep at least half
+	// the lifetime of short-lived tokens.
+	const margin = 10 * time.Second
+	if token.RefreshToken != "" && token.Expiry.Sub(now) > 2*margin {
+		return token.Expiry.Add(-margin)
+	}
+	return token.Expiry
 }
 
 func main() {
@@ -379,8 +391,8 @@ func main() {
 				}
 			}
 		}
-		if !token.Expiry.IsZero() {
-			output["password_expiry_utc"] = fmt.Sprintf("%d", token.Expiry.UTC().Unix())
+		if expiry := passwordExpiry(token, time.Now()); !expiry.IsZero() {
+			output["password_expiry_utc"] = fmt.Sprintf("%d", expiry.Unix())
 		}
 		if token.RefreshToken != "" {
 			output["oauth_refresh_token"] = token.RefreshToken
