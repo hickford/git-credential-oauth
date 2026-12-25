@@ -46,7 +46,7 @@ var configByHost = map[string]oauth2.Config{
 		// "incapable of maintaining the confidentiality of their credentials"
 		// "It is assumed that any client authentication credentials included in the application can be extracted"
 		// https://datatracker.ietf.org/doc/html/rfc6749#section-2.1
-		ClientSecret: "2b746eea028711749c5062b9fe626fed78d03cc0",
+		ClientSecret: "0d79f7566f57fd31c9118895d8c9b4bf368a3573",
 		Endpoint:     endpoints.GitHub,
 		Scopes:       []string{"repo", "gist", "workflow"}},
 	"gist.github.com": {
