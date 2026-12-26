@@ -1,6 +1,11 @@
 git-credential-oauth
 ====================
 
+> [!WARNING]
+> Vulnerablility [GHSA-vcv3-8jrf-g6v3](https://github.com/hickford/git-credential-oauth/security/advisories/GHSA-vcv3-8jrf-g6v3) affects git-credential-oauth versions below 0.18.1.
+> 
+> Please update git-credential-oauth to version 0.18.1 or later.
+
 *No more passwords! No more personal access tokens! No more SSH keys!*
 
 git-credential-oauth is a Git credential helper that securely authenticates to GitHub, GitLab, BitBucket and Gerrit using [OAuth](https://datatracker.ietf.org/wg/oauth/about/).
