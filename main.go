@@ -105,7 +105,8 @@ var configByHost = map[string]oauth2.Config{
 			AuthURL:       "https://gitea.com/login/oauth/authorize",
 			TokenURL:      "https://gitea.com/login/oauth/access_token",
 			DeviceAuthURL: "https://gitea.com/login/oauth/device_authorization",
-		}},
+		},
+		Scopes: []string{"read:repository", "write:repository"}},
 	// https://codeberg.org/user/settings/applications/oauth2/223
 	"codeberg.org": {
 		ClientID: "246ca3e8-e974-430c-b9ec-3d4e2b54ad28",
