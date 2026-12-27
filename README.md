@@ -39,7 +39,7 @@ OAuth has multiple advantages over personal access tokens or SSH:
 | GitHub Enterprise Server | 🗙        | ✔                 | ✔                 |
 | gitlab.com          | ✔             | ✔                 | ✔                 |
 | gitlab.example.com  | [🗙](https://gitlab.com/gitlab-org/gitlab/-/issues/374172)            | ✔                 | ✔                 |
-| gitea.example.com   | ✔             | ✔                 | [🗙](https://github.com/go-gitea/gitea/issues/27309)                 |
+| gitea.example.com   | ✔             | ✔                 | ✔                 |
 | forgejo.example.com | ✔             | ✔                 | [🗙](https://codeberg.org/forgejo/forgejo/issues/4830) |
 | bitbucket.org       | ✔             | ✔                 | 🗙                 |
 | googlesource.com    | ✔             | ✔                 | [🗙](https://github.com/hickford/git-credential-oauth/issues/38) |
@@ -136,7 +136,7 @@ On systems without a web browser, set the `-device` flag to authenticate on anot
 	helper = oauth -device
 ```
 
-Currently only GitHub and [GitLab](https://docs.gitlab.com/ee/api/oauth2.html#device-authorization-grant-flow) support this flow. See Gitea feature request [#27309](https://github.com/go-gitea/gitea/issues/27309).
+Currently GitHub, [GitLab](https://docs.gitlab.com/ee/api/oauth2.html#device-authorization-grant-flow) and [Gitea](https://docs.gitea.com/next/development/oauth2-provider/#device-authorization) support this flow.
 
 ### Unconfiguration
 
