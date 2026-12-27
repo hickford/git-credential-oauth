@@ -94,14 +94,19 @@ var configByHost = map[string]oauth2.Config{
 		ClientID: "e79ac88d46e4f3f79a494166fabb0310e7879d8e4776f316fb57b3100eaec13a",
 		Endpoint: replaceHost(endpoints.GitLab, "codebase.helmholtz.cloud"),
 		Scopes:   []string{"read_repository", "write_repository"}},
-	// https://gitea.com/user/settings/applications/oauth2/218
 	"invent.kde.org": {
 		ClientID: "36ee2eeb4f179b38db8f066fd4ca9751f4b003653a205fc1422f110ca60181f6",
 		Endpoint: replaceHost(endpoints.GitLab, "invent.kde.org"),
 		Scopes:   []string{"read_repository", "write_repository"}},
+	// https://gitea.com/user/settings/applications/oauth2/218
 	"gitea.com": {
 		ClientID: "e13f8ebc-398d-4091-9481-5a37a76b51f6",
-		Endpoint: oauth2.Endpoint{AuthURL: "https://gitea.com/login/oauth/authorize", TokenURL: "https://gitea.com/login/oauth/access_token"}},
+		Endpoint: oauth2.Endpoint{
+			AuthURL:       "https://gitea.com/login/oauth/authorize",
+			TokenURL:      "https://gitea.com/login/oauth/access_token",
+			DeviceAuthURL: "https://gitea.com/login/oauth/device_authorization",
+		},
+		Scopes: []string{"read:repository", "write:repository"}},
 	// https://codeberg.org/user/settings/applications/oauth2/223
 	"codeberg.org": {
 		ClientID: "246ca3e8-e974-430c-b9ec-3d4e2b54ad28",
@@ -242,13 +247,22 @@ func main() {
 			}
 			c.Scopes = configByHost["gitlab.com"].Scopes
 		}
-		if !found && (looksLikeGitea || looksLikeForgejo) {
+		if !found && looksLikeGitea {
+			c.ClientID = "a4792ccc-144e-407e-86c9-5e7d8d9c3269"
+			c.Endpoint = oauth2.Endpoint{
+				AuthURL:       fmt.Sprintf("%s/login/oauth/authorize", urll),
+				TokenURL:      fmt.Sprintf("%s/login/oauth/access_token", urll),
+				DeviceAuthURL: fmt.Sprintf("%s/login/oauth/device_authorization", urll),
+			}
+			c.Scopes = configByHost["gitea.com"].Scopes
+		}
+		if !found && looksLikeForgejo {
 			c.ClientID = "a4792ccc-144e-407e-86c9-5e7d8d9c3269"
 			c.Endpoint = oauth2.Endpoint{
 				AuthURL:  fmt.Sprintf("%s/login/oauth/authorize", urll),
 				TokenURL: fmt.Sprintf("%s/login/oauth/access_token", urll),
 			}
-			c.Scopes = configByHost["gitea.com"].Scopes
+			c.Scopes = configByHost["codeberg.org"].Scopes
 		}
 		if !found && looksLikeGitHub {
 			c.Endpoint = oauth2.Endpoint{
