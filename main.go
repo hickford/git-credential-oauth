@@ -247,16 +247,22 @@ func main() {
 			}
 			c.Scopes = configByHost["gitlab.com"].Scopes
 		}
-		if !found && (looksLikeGitea || looksLikeForgejo) {
+		if !found && looksLikeGitea {
+			c.ClientID = "a4792ccc-144e-407e-86c9-5e7d8d9c3269"
+			c.Endpoint = oauth2.Endpoint{
+				AuthURL:       fmt.Sprintf("%s/login/oauth/authorize", urll),
+				TokenURL:      fmt.Sprintf("%s/login/oauth/access_token", urll),
+				DeviceAuthURL: fmt.Sprintf("%s/login/oauth/device_authorization", urll),
+			}
+			c.Scopes = configByHost["gitea.com"].Scopes
+		}
+		if !found && looksLikeForgejo {
 			c.ClientID = "a4792ccc-144e-407e-86c9-5e7d8d9c3269"
 			c.Endpoint = oauth2.Endpoint{
 				AuthURL:  fmt.Sprintf("%s/login/oauth/authorize", urll),
 				TokenURL: fmt.Sprintf("%s/login/oauth/access_token", urll),
 			}
-			if looksLikeGitea {
-				c.Endpoint.DeviceAuthURL = fmt.Sprintf("%s/login/oauth/device_authorization", urll)
-			}
-			c.Scopes = configByHost["gitea.com"].Scopes
+			c.Scopes = configByHost["codeberg.org"].Scopes
 		}
 		if !found && looksLikeGitHub {
 			c.Endpoint = oauth2.Endpoint{
