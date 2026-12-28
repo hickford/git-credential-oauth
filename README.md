@@ -2,7 +2,7 @@ git-credential-oauth
 ====================
 
 > [!WARNING]
-> Vulnerablility [GHSA-vcv3-8jrf-g6v3](https://github.com/hickford/git-credential-oauth/security/advisories/GHSA-vcv3-8jrf-g6v3) affects git-credential-oauth versions below 0.18.1.
+> Vulnerablility [GHSA-vcv3-8jrf-g6v3](https://github.com/hickford/git-credential-oauth/security/advisories/GHSA-vcv3-8jrf-g6v3) affects git-credential-oauth versions below 0.18.1. A malicious Git server can obtain Git credentials for another host.
 > 
 > Please update git-credential-oauth to version 0.18.1 or later.
 
