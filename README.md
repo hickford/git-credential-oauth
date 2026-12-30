@@ -136,7 +136,7 @@ On systems without a web browser, set the `-device` flag to authenticate on anot
 	helper = oauth -device
 ```
 
-Currently GitHub, [GitLab](https://docs.gitlab.com/ee/api/oauth2.html#device-authorization-grant-flow) and [Gitea](https://docs.gitea.com/next/development/oauth2-provider/#device-authorization) support this flow.
+There is also an `-auto` flag for systems that you use sometimes locally and sometimes remotely.
 
 ### Unconfiguration
 
