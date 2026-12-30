@@ -198,6 +198,9 @@ func main() {
 		fmt.Fprintln(os.Stderr, "See also https://github.com/hickford/git-credential-oauth")
 	}
 	flag.Parse()
+	if auto && device {
+		log.Fatalln("conflicting options: -auto and -device")
+	}
 	if device {
 		c := configByHost["android.googlesource.com"]
 		c.ClientID = "897755559425-82ha835rqnprtctvm8shjc2p86bk0eru.apps.googleusercontent.com"
@@ -214,7 +217,6 @@ func main() {
 		if verbose {
 			printVersion(os.Stderr)
 			fmt.Fprintln(os.Stderr, "isTTY:", isTTY())
-			fmt.Fprintln(os.Stderr, "isWebBrowserAvailable:", isWebBrowserAvailable(""))
 		}
 		input, err := io.ReadAll(os.Stdin)
 		if err != nil {
@@ -371,10 +373,14 @@ func main() {
 			// Generate new token (requires user input)
 			tty := isTTY()
 			supportsDeviceFlow := c.Endpoint.DeviceAuthURL != ""
+			hasWebBrowser := isWebBrowserAvailable(oauthBrowser)
 			var flow authFlow
-			flow, err = selectAuthFlow(auto, device, isWebBrowserAvailable(oauthBrowser), tty, supportsDeviceFlow)
+			flow, err = selectAuthFlow(auto, device, hasWebBrowser, tty, supportsDeviceFlow)
 			if err != nil {
 				log.Fatalln(err)
+			}
+			if verbose {
+				fmt.Fprintf(os.Stderr, "auth flow: %s (browser available: %t, tty: %t, device flow supported: %t)\n", flow, hasWebBrowser, tty, supportsDeviceFlow)
 			}
 			switch flow {
 			case authFlowBrowser:
@@ -449,9 +455,6 @@ func main() {
 				storage = "cache --timeout 21600"
 			}
 			helper := "oauth"
-			if auto && device {
-				log.Fatalln("conflicting options: -auto and -device")
-			}
 			if device {
 				helper += " -device"
 			} else if auto {
@@ -705,6 +708,17 @@ const (
 	authFlowBrowser
 	authFlowDevice
 )
+
+func (f authFlow) String() string {
+	switch f {
+	case authFlowBrowser:
+		return "browser"
+	case authFlowDevice:
+		return "device"
+	default:
+		return "none"
+	}
+}
 
 func selectAuthFlow(auto, device, hasWebBrowser, tty, supportsDeviceFlow bool) (authFlow, error) {
 	if auto && device {
