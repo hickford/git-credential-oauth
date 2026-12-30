@@ -209,6 +209,11 @@ func main() {
 	}
 	switch args[0] {
 	case "get":
+		if os.Getenv(recheckEnv) == "1" {
+			// Only consult helpers earlier in the chain during a recheck.
+			fmt.Println("quit=1")
+			return
+		}
 		if verbose {
 			printVersion(os.Stderr)
 			fmt.Fprintln(os.Stderr, "isTTY:", isTTY())
@@ -339,6 +344,7 @@ func main() {
 			return
 		}
 
+		output := make(map[string]string, 5)
 		var token *oauth2.Token
 		if pairs["oauth_refresh_token"] != "" {
 			// Try refresh token (fast, doesn't open browser)
@@ -347,7 +353,13 @@ func main() {
 			}
 			token, err = c.TokenSource(ctx, &oauth2.Token{RefreshToken: pairs["oauth_refresh_token"]}).Token()
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "error during OAuth token refresh", err)
+				if stored := rotatedCredential(ctx, gitPath, pairs, err); stored != nil {
+					// Preserve the expiry already reported to Git.
+					output["password_expiry_utc"] = stored["password_expiry_utc"]
+					token = &oauth2.Token{AccessToken: stored["password"], RefreshToken: stored["oauth_refresh_token"]}
+				} else {
+					fmt.Fprintln(os.Stderr, "error during OAuth token refresh", err)
+				}
 			}
 		}
 		var authCodeOptions []oauth2.AuthCodeOption
@@ -379,7 +391,6 @@ func main() {
 		if verbose {
 			fmt.Fprintln(os.Stderr, "token:", token)
 		}
-		output := make(map[string]string, 5)
 		hostSupportsBearer := host == "bitbucket.org" || host == "codeberg.org" || host == "gitea.com" || looksLikeGitea || strings.HasSuffix(host, ".googlesource.com")
 		authtypeCapable := strings.Contains(pairs["capability[]"], "authtype")
 		if bearer && hostSupportsBearer && authtypeCapable {
